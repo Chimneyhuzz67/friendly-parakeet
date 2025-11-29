@@ -1,0 +1,113 @@
+import tkinter as tk
+from tkinter import messagebox, scrolledtext
+import requests
+from datetime import datetime
+
+API_KEY = "389527c0a59f4899a6bdbe1859e122de"
+URL = "https://newsapi.org/v2/everything"
+
+
+def fetch_news():
+    params = {
+        "q": "education",
+        "language": "en",
+        "sortBy": "publishedAt",
+        "pageSize": 20,
+        "apiKey": API_KEY
+    }
+
+    response = requests.get(URL, params=params)
+    data = response.json()
+
+    if data.get("status") != "ok":
+        messagebox.showerror("Error", "Unable to fetch news")
+        return []
+
+    return data["articles"]
+
+
+def display_news():
+    global articles
+    articles = fetch_news()
+    text_box.delete(1.0, tk.END)
+
+    if not articles:
+        text_box.insert(tk.END, "No news found.\n")
+        return
+
+    for i, article in enumerate(articles, start=1):
+        text_box.insert(tk.END, f"\n{i}. {article['title']}\n")
+        text_box.insert(tk.END, f"Source: {article['source']['name']}\n")
+        text_box.insert(tk.END, f"Published: {article['publishedAt']}\n")
+        text_box.insert(tk.END, f"URL: {article['url']}\n")
+        text_box.insert(tk.END, "-" * 70 + "\n")
+
+
+def save_news():
+    if not articles:
+        messagebox.showwarning("Warning", "Fetch news first.")
+        return
+
+    filename = f"education_news_{datetime.now().strftime('%Y%m%d_%H%M%S')}.txt"
+
+    with open(filename, "w", encoding="utf-8") as f:
+        for i, article in enumerate(articles[:10], start=1):
+            f.write(f"{i}. {article['title']}\n")
+            f.write(f"Source: {article['source']['name']}\n")
+            f.write(f"URL: {article['url']}\n\n")
+
+    messagebox.showinfo("Saved", f"Top 10 headlines saved to:\n{filename}")
+
+
+def search_news():
+    keyword = search_entry.get().strip()
+
+    if not keyword:
+        messagebox.showwarning("Warning", "Enter a keyword to search!")
+        return
+
+    matches = [a for a in articles if keyword.lower() in a["title"].lower()]
+
+    text_box.delete(1.0, tk.END)
+
+    if not matches:
+        text_box.insert(tk.END, f"No results found for '{keyword}'.\n")
+        return
+
+    for i, article in enumerate(matches, start=1):
+        text_box.insert(tk.END, f"\n{i}. {article['title']}\n")
+        text_box.insert(tk.END, f"Source: {article['source']['name']}\n")
+        text_box.insert(tk.END, f"URL: {article['url']}\n")
+        text_box.insert(tk.END, "-" * 70 + "\n")
+
+
+# ---------------- GUI Setup ----------------
+root = tk.Tk()
+root.title("EduInfo Hub - News App")
+root.geometry("800x600")
+root.resizable(False, False)
+
+# Search Bar
+search_entry = tk.Entry(root, width=40, font=("Arial", 12))
+search_entry.pack(pady=10)
+
+search_button = tk.Button(root, text="Search", command=search_news, width=15)
+search_button.pack(pady=5)
+
+# Buttons
+btn_frame = tk.Frame(root)
+btn_frame.pack(pady=10)
+
+fetch_button = tk.Button(btn_frame, text="Fetch Latest News", command=display_news, width=20)
+fetch_button.grid(row=0, column=0, padx=10)
+
+save_button = tk.Button(btn_frame, text="Save Top 10", command=save_news, width=20)
+save_button.grid(row=0, column=1, padx=10)
+
+# Text box for results
+text_box = scrolledtext.ScrolledText(root, wrap=tk.WORD, width=95, height=25, font=("Arial", 10))
+text_box.pack(pady=10)
+
+articles = []  # stores fetched news
+
+root.mainloop()
